@@ -105,9 +105,15 @@ class InstallScriptEndToEnd(unittest.TestCase):
     def test_missing_python3_is_rejected(self):
         emptybin = self.tmp / "emptybin"
         emptybin.mkdir()
+        # install.sh resolves its own directory with `dirname` before the
+        # python3 check. Keep that tool so the only thing missing is python3;
+        # newer bash (ubuntu-26.04) aborts on `cd ""` when dirname is absent.
+        dirname = shutil.which("dirname")
+        if dirname:
+            (emptybin / "dirname").symlink_to(dirname)
         r = _run_install(self.stage, {"PATH": str(emptybin)})
         self.assertNotEqual(r.returncode, 0, "install.sh must fail without python3")
-        self.assertIn("python3", r.stdout + r.stderr)
+        self.assertIn("Need python3", r.stdout + r.stderr)
         self.assertFalse((self.stage / "accounts.json").exists(),
                          "no config may be written when python3 is missing")
 
