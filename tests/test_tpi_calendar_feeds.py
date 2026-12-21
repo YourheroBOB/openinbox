@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import threading
 import unittest
 import urllib.error
@@ -126,8 +127,40 @@ class UrlImportTest(FeedTestBase):
         self.assertEqual(out["feed"]["events"], 2, "a failed refresh keeps the last good copy")
 
     def test_webcal_scheme_is_fetched_over_https(self):
-        status, out = self.add({"url": "webcal://127.0.0.1:1/x.ics", "allow_private": True})
+        seen: list[bytes] = []
+        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+        listener.listen(1)
+        listener.settimeout(5)
+
+        def accept_once():
+            try:
+                conn, _ = listener.accept()
+            except OSError:
+                return
+            with conn:
+                conn.settimeout(5)
+                try:
+                    prefix = bytearray()
+                    while len(prefix) < 2:
+                        part = conn.recv(2 - len(prefix))
+                        if not part:
+                            break
+                        prefix.extend(part)
+                    seen.append(bytes(prefix))
+                except OSError:
+                    pass
+
+        thread = threading.Thread(target=accept_once, daemon=True)
+        thread.start()
+        try:
+            status, out = self.add({"url": f"webcal://127.0.0.1:{port}/x.ics", "allow_private": True})
+        finally:
+            thread.join(timeout=5)
+            listener.close()
         self.assertEqual(status, 502, out)
+        self.assertTrue(seen and seen[0][:2] == b"\x16\x03", f"expected TLS ClientHello over https, got {seen!r}")
 
     def test_file_feeds_cannot_be_refreshed(self):
         status, out = self.add({"ics": ONE, "filename": "one.ics"})
