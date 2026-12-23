@@ -12,6 +12,7 @@ import http.client
 import ipaddress
 import json
 import os
+import re
 import socket
 import subprocess
 import urllib.parse
@@ -84,9 +85,17 @@ def list_skills() -> list[dict]:
     return items
 
 
+_SLUG = re.compile(r"[A-Za-z0-9_-]+")
+
+
 def skill_body(slug: str) -> str:
-    p = SKILLS_DIR / f"{slug}.md"
-    return p.read_text() if p.exists() else ""
+    """Only a plain slug naming a file directly inside SKILLS_DIR; no ../, no absolute paths."""
+    if not isinstance(slug, str) or not _SLUG.fullmatch(slug):
+        return ""
+    p = (SKILLS_DIR / f"{slug}.md").resolve()
+    if p.parent != SKILLS_DIR.resolve() or not p.is_file():
+        return ""
+    return p.read_text()
 
 
 def _zh(lang: str) -> bool:
@@ -271,7 +280,10 @@ def _http(pack: dict, cfg: dict) -> str:
 
 def run_agent(ask: str = "", skill: str = "", driver: str | None = None, lang: str = "en") -> dict:
     cfg = load_agent_cfg()
-    driver = driver or cfg.get("driver") or "local"
+    configured = cfg.get("driver") or "local"
+    # A request may only ask for the configured driver or the built-in local one; it can never
+    # switch on a CLI / HTTP / API driver the user did not choose in agent.json.
+    driver = driver if driver in (configured, "local") else configured
     pack = context_pack(ask=ask, skill=skill, lang=lang)
     error = None
     answer = ""

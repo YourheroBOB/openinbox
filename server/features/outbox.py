@@ -1066,6 +1066,12 @@ AGENT_TOOLS = [
 ]
 
 
+# What outbox_list hands a model: status and addressing only, never the message text (body/text) or Bcc.
+AGENT_LIST_FIELDS = ("id", "state", "state_label", "created_by", "draft_id", "account", "to", "cc", "subject",
+                     "kind", "mode", "release_at", "seconds_left", "proposed_at", "confirmed_at", "released_at",
+                     "done_at", "cancelled_at", "created_at", "updated_at", "awaiting_user_send")
+
+
 def _install_agent_tools() -> None:
     have = {t["name"] for t in agent_bridge.TOOLS}
     for tool in AGENT_TOOLS:
@@ -1087,7 +1093,7 @@ def _install_agent_tools() -> None:
         if name == "outbox_list":
             state = args.get("state") or "all"
             states = None if state == "all" else [s for s in str(state).split(",") if s in STATES]
-            return {"items": [{k: v for k, v in x.items() if k not in ("body", "bcc")}
+            return {"items": [{k: x[k] for k in AGENT_LIST_FIELDS if k in x}
                               for x in list_items(states, lang, 100)]}
         return core(name, args)
 

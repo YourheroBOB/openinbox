@@ -207,7 +207,9 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(fu.post_from("/api/rules", {"doc": {"rules": [DRAFT_RULE]}}, evil)[0], 403)
         self.assertEqual(fu.post_from("/api/rules/marks/remove", {"email_id": "x", "kind": "archived"}, evil)[0], 403)
         self.assertFalse((srv.ROOT / "rules.json").exists())
-        status, out = fu.post_from("/api/rules/run", {"dry_run": True}, evil)
+        # A dry run reads mail and runs request-supplied patterns, so another site is refused too.
+        self.assertEqual(fu.post_from("/api/rules/run", {"dry_run": True}, evil)[0], 403)
+        status, out = fu.post_from("/api/rules/run", {"dry_run": True}, fu.local_origin())
         self.assertEqual((status, out["dry_run"]), (200, True))
         status, out = fu.post_from("/api/rules/run", {"dry_run": False, "now": fu.NOW}, fu.local_origin())
         self.assertEqual((status, out["dry_run"]), (200, False))
