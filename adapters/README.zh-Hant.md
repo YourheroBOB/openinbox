@@ -31,7 +31,7 @@ TooPowerInbox 不附贈託管模型。面板預設跑本機啟發式。把 `agen
 ```json
 {
   "driver": "cli",
-  "cli": { "command": ["claude", "-p"], "timeout_sec": 180 }
+  "cli": { "command": ["claude", "-p", "--tools", "", "--strict-mcp-config"], "timeout_sec": 180 }
 }
 ```
 

@@ -33,7 +33,7 @@ Copy `agent.example.json` to `agent.json` (the installer already does this).
 ```json
 {
   "driver": "cli",
-  "cli": { "command": ["claude", "-p"], "timeout_sec": 180 }
+  "cli": { "command": ["claude", "-p", "--tools", "", "--strict-mcp-config"], "timeout_sec": 180 }
 }
 ```
 

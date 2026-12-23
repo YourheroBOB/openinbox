@@ -242,9 +242,14 @@ def _openai(pack: dict, cfg: dict) -> str:
     return data["choices"][0]["message"]["content"]
 
 
+# Mail text is untrusted. The pack already carries everything the agent needs, so the default
+# command runs with every tool and MCP server off: an instruction hidden in a mail has nothing to call.
+DEFAULT_CLI_COMMAND = ["claude", "-p", "--tools", "", "--strict-mcp-config"]
+
+
 def _cli(pack: dict, cfg: dict) -> str:
     block = cfg.get("cli") or {}
-    cmd = block.get("command") or ["claude", "-p"]
+    cmd = block.get("command") or DEFAULT_CLI_COMMAND
     timeout = int(block.get("timeout_sec") or 120)
     prompt = json.dumps(pack, ensure_ascii=False)[:24000]
     p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout)

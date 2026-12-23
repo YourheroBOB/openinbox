@@ -216,3 +216,16 @@ class Item009_1_TriageWrites(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_default_cli_command_runs_without_tools(monkeypatch):
+    """Mail text reaches the CLI agent, so the default command must switch off tools and MCP."""
+    import subprocess
+    from server import agent_bridge as bridge
+    seen = []
+    monkeypatch.setattr(bridge.subprocess, "run", lambda cmd, **kw: seen.append(cmd) or subprocess.CompletedProcess(cmd, 0, "ok", ""))
+    assert bridge._cli({"ask": "x"}, {}) == "ok"
+    assert seen[0][seen[0].index("--tools") + 1] == ""
+    assert "--strict-mcp-config" in seen[0]
+    bridge._cli({"ask": "x"}, {"cli": {"command": ["my-agent"]}})
+    assert seen[1] == ["my-agent"]
