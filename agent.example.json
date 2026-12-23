@@ -7,7 +7,7 @@
     "api_key_env": "OPENAI_API_KEY"
   },
   "cli": {
-    "command": ["claude", "-p"],
+    "command": ["claude", "-p", "--tools", "", "--strict-mcp-config"],
     "timeout_sec": 120
   },
   "http": {

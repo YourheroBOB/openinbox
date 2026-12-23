@@ -139,11 +139,8 @@ def _write(handler, body: bytes, content_type: str, status: int) -> None:
     handler.send_response(status)
     handler.send_header("Content-Type", content_type)
     handler.send_header("Cache-Control", "no-store")
-    path = urlparse(getattr(handler, "path", "") or "").path
-    # Outbox responses carry recipients and message text. The UI is same-origin and does not
-    # need this header; leaving it off stops another site from reading the body.
-    if not path.startswith("/api/outbox/"):
-        handler.send_header("Access-Control-Allow-Origin", "*")
+    # No Access-Control-Allow-Origin: the UI is same-origin and does not need it; leaving it off
+    # stops another site from reading mail, drafts, contacts or calendar data.
     handler.send_header("Content-Length", str(len(body)))
     handler.end_headers()
     handler.wfile.write(body)
@@ -176,18 +173,39 @@ def dispatch(handler, method: str) -> bool:
     return True
 
 
+def _gate(handler, method: str) -> bool:
+    """One origin/host check in front of every core and feature route. False means refused (403 sent)."""
+    from features._origin import browser_allowed, refuse
+    parsed = urlparse(handler.path)
+    if browser_allowed(handler, method, parsed.path):
+        return True
+    query = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+    body = _read_body(handler) if method in ("POST", "DELETE") else {}
+    out, status = refuse(Request(method=method, path=parsed.path, query=query, body=body).lang_zh())
+    _write(handler, json.dumps(out, ensure_ascii=False).encode(), "application/json; charset=utf-8", status)
+    return False
+
+
 def mount(base: type) -> type:
-    """Wrap the core HTTP handler so feature routes are served first."""
+    """Wrap the core HTTP handler so feature routes are served first, all behind one origin/host gate."""
     load_all()
 
     class FeatureHandler(base):
         def do_GET(self):
-            if not dispatch(self, "GET"):
+            if _gate(self, "GET") and not dispatch(self, "GET"):
                 super().do_GET()
 
         def do_POST(self):
-            if not dispatch(self, "POST"):
+            if _gate(self, "POST") and not dispatch(self, "POST"):
                 super().do_POST()
+
+        def do_DELETE(self):
+            if _gate(self, "DELETE"):
+                super().do_DELETE()
+
+        def do_OPTIONS(self):
+            if _gate(self, "OPTIONS"):
+                super().do_OPTIONS()
 
     FeatureHandler.__name__ = FeatureHandler.__qualname__ = base.__name__
     return FeatureHandler
